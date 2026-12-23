@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>몇 분 거리? 지하철 역 찾기</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#111214">
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #F3F4F6;
+  --text: #111214;
+  --quiet: #6B7078;
+  --faint: #9AA0A8;
+  --key: #111214;
+  --on-key: #FFFFFF;
+  --accent: #0052A4;
+  --radius: 20px;
+  --radius-sm: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgb(255 255 255 / .08);
+    --text: #F4F5F7;
+    --quiet: #B6BAC4;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --accent: #60A5FA;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-shell {
+  height: 100dvh;
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.top-shell {
+  flex-shrink: 0;
+  background: var(--ground);
+  padding: calc(env(safe-area-inset-top) + 12px) clamp(14px, 4vw, 24px) 10px;
+}
+.region-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 10px;
+}
+.region-tabs::-webkit-scrollbar { display: none; }
+.region-btn {
+  flex: 1 0 auto;
+  appearance: none;
+  border: 0;
+  background: var(--card);
+  color: var(--quiet);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.region-btn.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.header-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(19px, 4.8vw, 23px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.meta-note {
+  font-size: 12px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+.control-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.search-wrap {
+  position: relative;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  border-radius: 12px;
+  background: var(--fill);
+  padding: 0 6px 0 10px;
+}
+.search-box:focus-within {
+  box-shadow: 0 0 0 2px var(--key);
+}
+.start-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.line-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.station-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 4px;
+  outline: none;
+}
+.clear-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 18px;
+  cursor: pointer;
+}
+.summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50px;
+  z-index: 40;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .18);
+  max-height: 240px;
+  overflow-y: auto;
+  display: none;
+  padding: 4px;
+}
+.suggestions.open { display: block; }
+.sug-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--quiet);
+}
+.sug-clear-all {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.sug-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.sug-item:active { background: var(--fill); }
+.sug-lines {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.dot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.quick-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quick-chips::-webkit-scrollbar { display: none; }
+.chip-btn {
+  appearance: none;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.chip-btn.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.time-label {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.step-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 2px;
+}
+.step-btn {
+  appearance: none;
+  border: 0;
+  background: var(--card);
+  color: var(--text);
+  width: 34px;
+  height: 36px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.step-btn:active { transform: scale(.94); }
+.num-input {
+  width: 44px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  outline: none;
+}
+.num-input:focus { box-shadow: 0 0 0 2px var(--key); }
+.mode-toggle {
+  appearance: none;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 10px;
+  height: 40px;
+  border-radius: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mode-toggle.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 2px 0;
+  font-size: 12px;
+  color: var(--quiet);
+}
+.scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px clamp(14px, 4vw, 24px) calc(env(safe-area-inset-bottom) + 24px);
+}
+.line-group {
+  background: var(--card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.line-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.line-count {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.92;
+}
+.station-list {
+  padding: 4px 8px 6px;
+}
+.st-row {
+  border-radius: 10px;
+  padding: 9px 8px;
+  cursor: pointer;
+}
+.st-row:active { background: var(--fill); }
+.st-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.st-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.st-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.st-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.st-xfer {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--quiet);
+  background: var(--fill);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.st-time {
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.st-detail {
+  display: none;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+.st-row.open .st-detail { display: block; }
+.set-start-btn {
+  appearance: none;
+  border: 0;
+  margin-top: 6px;
+  background: var(--key);
+  color: var(--on-key);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.empty-box {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.disclaimer {
+  margin: 12px 4px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+.update-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="top-shell">
+    <div class="header-row">
+      <h1>몇 분 거리? 지하철 역 찾기</h1>
+      <span class="meta-note" id="metaNote">17개 노선 · 추정 기준</span>
+    </div>
+
+    <div class="region-tabs" id="regionTabs" role="tablist" aria-label="도시철도 권역 선택">
+      <button type="button" class="region-btn active" data-region="capital">수도권</button>
+      <button type="button" class="region-btn" data-region="busan">부산</button>
+      <button type="button" class="region-btn" data-region="daegu">대구</button>
+      <button type="button" class="region-btn" data-region="daejeon">대전</button>
+      <button type="button" class="region-btn" data-region="gwangju">광주</button>
+    </div>
+
+    <div class="control-card">
+      <div class="search-wrap">
+        <div class="search-box">
+          <span class="start-badges" id="startBadges"></span>
+          <input type="text" id="stationInput" class="station-input" placeholder="출발역 검색 (예: 강남, 송도, 안암)" autocomplete="off">
+          <button type="button" id="clearBtn" class="clear-btn" aria-label="지우기">×</button>
+        </div>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
+
+      <div class="quick-chips" id="quickHubs">
+        <button type="button" class="chip-btn" data-hub="서울역">서울역</button>
+        <button type="button" class="chip-btn" data-hub="강남">강남</button>
+        <button type="button" class="chip-btn" data-hub="홍대입구">홍대입구</button>
+        <button type="button" class="chip-btn" data-hub="잠실">잠실</button>
+        <button type="button" class="chip-btn" data-hub="고속터미널">고속터미널</button>
+      </div>
+
+      <div class="time-row">
+        <span class="time-label">소요시간</span>
+        <div class="range-inputs">
+          <div class="step-box">
+            <button type="button" class="step-btn" id="minDec" aria-label="최소 시간 5분 줄이기">−</button>
+            <input type="number" id="minTimeEl" class="num-input" min="0" max="180" step="5" value="30" inputmode="numeric" aria-label="최소 소요시간(분)">
+            <button type="button" class="step-btn" id="minInc" aria-label="최소 시간 5분 늘리기">+</button>
+          </div>
+          <span style="font-size:15px;font-weight:700;color:var(--quiet)">~</span>
+          <div class="step-box">
+            <button type="button" class="step-btn" id="maxDec" aria-label="최대 시간 5분 줄이기">−</button>
+            <input type="number" id="maxTimeEl" class="num-input" min="5" max="180" step="5" value="35" inputmode="numeric" aria-label="최대 소요시간(분)">
+            <button type="button" class="step-btn" id="maxInc" aria-label="최대 시간 5분 늘리기">+</button>
+          </div>
+          <span style="font-size:13px;color:var(--quiet)">분</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-bar">
+      <span id="summaryText">검색 중...</span>
+      <span>호선별 · 시간 오름차순</span>
+    </div>
+  </div>
+
+  <div class="scroll-body">
+    <div id="results"></div>
+    <p class="disclaimer">
+      인접 역 간 평균 주행시간(도심 2분·외곽 2.3~3.5분·GTX-A 4.5~5.5분)과 환승 대기(4분)를 합산한 추정 소요시간입니다. 급행·배차 간격·도보 속도에 따라 실제 시간과 다를 수 있습니다.
+    </p>
+  </div>
+</div>
+
+<script>
+let REGIONS = {};
+function esc(v) {
+  return String(v).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+
+let currentRegion = localStorage.getItem("sub_last_region");
+if (!currentRegion || !REGIONS[currentRegion]) currentRegion = "capital";
+
+let LINES = [];
+let lineMap = Object.create(null);
+let adj = Object.create(null);
+let stationLines = Object.create(null);
+let allStations = [];
+
+function nodeKey(lid, st) { return lid + "::" + st; }
+function addEdge(a, b, w, isTransfer) {
+  if (!adj[a]) adj[a] = [];
+  if (!adj[b]) adj[b] = [];
+  adj[a].push({ to: b, w, xfer: isTransfer });
+  adj[b].push({ to: a, w, xfer: isTransfer });
+}
+
+function loadRegionGraph(rk) {
+  const r = REGIONS[rk];
+  LINES = r.lines;
+  lineMap = Object.create(null);
+  adj = Object.create(null);
+  stationLines = Object.create(null);
+
+  LINES.forEach(ln => {
+    lineMap[ln.id] = ln;
+    const st = ln.stations;
+    for (let i = 0; i < st.length; i++) {
+      const s = st[i];
+      if (!stationLines[s]) stationLines[s] = [];
+      if (!stationLines[s].includes(ln.id)) stationLines[s].push(ln.id);
+      if (i > 0) addEdge(nodeKey(ln.id, st[i - 1]), nodeKey(ln.id, s), ln.step, false);
+    }
+    if (ln.loop && st.length > 2) {
+      addEdge(nodeKey(ln.id, st[st.length - 1]), nodeKey(ln.id, st[0]), ln.step, false);
+    }
+    if (ln.branches) {
+      ln.branches.forEach(br => {
+        const bst = br.stations;
+        for (let i = 0; i < bst.length; i++) {
+          const s = bst[i];
+          if (!stationLines[s]) stationLines[s] = [];
+          if (!stationLines[s].includes(ln.id)) stationLines[s].push(ln.id);
+          if (i > 0) addEdge(nodeKey(ln.id, bst[i - 1]), nodeKey(ln.id, s), br.step, false);
+        }
+      });
+    }
+  });
+
+  allStations = Object.keys(stationLines).sort((a, b) => a.localeCompare(b, "ko"));
+  allStations.forEach(s => {
+    const lids = stationLines[s];
+    if (lids.length > 1) {
+      for (let i = 0; i < lids.length; i++) {
+        for (let j = i + 1; j < lids.length; j++) {
+          addEdge(nodeKey(lids[i], s), nodeKey(lids[j], s), 4.0, true);
+        }
+      }
+    }
+  });
+}
+
+function computePaths(startName) {
+  const startLids = stationLines[startName];
+  if (!startLids) return null;
+  const dist = Object.create(null);
+  const prev = Object.create(null);
+  const xfers = Object.create(null);
+  const visited = Object.create(null);
+  const pq = [];
+
+  startLids.forEach(lid => {
+    const k = nodeKey(lid, startName);
+    dist[k] = 0;
+    xfers[k] = 0;
+    pq.push({ k, d: 0 });
+  });
+
+  while (pq.length) {
+    let minIdx = 0;
+    for (let i = 1; i < pq.length; i++) {
+      if (pq[i].d < pq[minIdx].d) minIdx = i;
+    }
+    const cur = pq.splice(minIdx, 1)[0];
+    if (visited[cur.k]) continue;
+    visited[cur.k] = true;
+    const edges = adj[cur.k] || [];
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      const nd = cur.d + e.w;
+      if (dist[e.to] === undefined || nd < dist[e.to]) {
+        dist[e.to] = nd;
+        xfers[e.to] = xfers[cur.k] + (e.xfer ? 1 : 0);
+        prev[e.to] = { from: cur.k, xfer: e.xfer };
+        pq.push({ k: e.to, d: nd });
+      }
+    }
+  }
+
+  const bestByStation = Object.create(null);
+  Object.keys(dist).forEach(k => {
+    const sep = k.indexOf("::");
+    const lid = k.slice(0, sep);
+    const st = k.slice(sep + 2);
+    if (!bestByStation[st] || dist[k] < bestByStation[st].dist) {
+      bestByStation[st] = { st, lid, dist: dist[k], xfer: xfers[k], key: k };
+    }
+  });
+
+  function buildPathText(endKey) {
+    const chain = [];
+    let cur = endKey;
+    while (cur) {
+      const sep = cur.indexOf("::");
+      const lid = cur.slice(0, sep);
+      const st = cur.slice(sep + 2);
+      chain.push({ lid, st });
+      cur = prev[cur] ? prev[cur].from : null;
+    }
+    chain.reverse();
+    const segments = [];
+    let curSeg = null;
+    for (let i = 0; i < chain.length; i++) {
+      const c = chain[i];
+      if (!curSeg || curSeg.lid !== c.lid) {
+        curSeg = { lid: c.lid, start: c.st, end: c.st, stops: 0 };
+        segments.push(curSeg);
+      } else {
+        curSeg.end = c.st;
+        curSeg.stops++;
+      }
+    }
+    return segments.filter(s => s.stops > 0).map(s =>
+      `${lineMap[s.lid].name}: ${s.start} → ${s.end} (${s.stops}개역)`
+    ).join(" · 환승 · ");
+  }
+
+  return { bestByStation, buildPathText };
+}
+
+const metaNoteEl = document.getElementById("metaNote");
+const quickHubsEl = document.getElementById("quickHubs");
+const stationInput = document.getElementById("stationInput");
+const clearBtn = document.getElementById("clearBtn");
+const sugBox = document.getElementById("suggestions");
+const minTimeEl = document.getElementById("minTimeEl");
+const maxTimeEl = document.getElementById("maxTimeEl");
+const resultsEl = document.getElementById("results");
+const summaryText = document.getElementById("summaryText");
+
+let currentStart = "";
+let minTime = parseInt(localStorage.getItem("sub_last_min_t") || "30", 10);
+let maxTime = parseInt(localStorage.getItem("sub_last_max_t") || "35", 10);
+if (!Number.isFinite(minTime) || minTime < 0) minTime = 30;
+if (!Number.isFinite(maxTime) || maxTime < 1) maxTime = 35;
+if (minTime > maxTime) { const tmp = minTime; minTime = maxTime; maxTime = tmp; }
+
+minTimeEl.value = String(minTime);
+maxTimeEl.value = String(maxTime);
+
+function renderRegionUI() {
+  const r = REGIONS[currentRegion];
+  document.querySelectorAll("#regionTabs .region-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.region === currentRegion);
+  });
+  metaNoteEl.textContent = `${r.name} ${r.lines.length}개 노선 · ${allStations.length}개역`;
+  stationInput.placeholder = `출발역 검색 (예: ${r.hubs.slice(0, 3).join(", ")})`;
+  quickHubsEl.innerHTML = r.hubs.map(h =>
+    `<button type="button" class="chip-btn${h === currentStart ? " active" : ""}" data-hub="${esc(h)}">${esc(h)}</button>`
+  ).join("");
+  quickHubsEl.querySelectorAll(".chip-btn").forEach(btn => {
+    btn.addEventListener("click", () => setStartStation(btn.dataset.hub));
+  });
+}
+
+function switchRegion(rk) {
+  if (!REGIONS[rk]) return;
+  currentRegion = rk;
+  localStorage.setItem("sub_last_region", rk);
+  loadRegionGraph(rk);
+  const savedSt = rk === "capital"
+    ? (localStorage.getItem("sub_last_station_capital") || localStorage.getItem("sub_last_station"))
+    : localStorage.getItem("sub_last_station_" + rk);
+  currentStart = (savedSt && stationLines[savedSt]) ? savedSt : REGIONS[rk].defaultStart;
+  stationInput.value = currentStart;
+  sugBox.classList.remove("open");
+  renderRegionUI();
+  renderResults();
+}
+
+const startBadgesEl = document.getElementById("startBadges");
+
+function shortLineLabel(name) {
+  return name.replace("호선", "").replace("경전철", "").replace("부산김해", "김해").replace("선", "");
+}
+
+function buildLineBadges(stName) {
+  const lids = stationLines[stName];
+  if (!lids || !lids.length) return "";
+  const r = REGIONS[currentRegion];
+  return lids.map(lid => {
+    const ln = lineMap[lid];
+    const fg = r.lightHeaders.includes(lid) ? "#111214" : "#FFFFFF";
+    return `<span class="line-badge" style="background:${ln.color};color:${fg}">${shortLineLabel(ln.name)}</span>`;
+  }).join("");
+}
+
+function updateModeUI() {
+  startBadgesEl.innerHTML = (stationInput.value.trim() === currentStart) ? buildLineBadges(currentStart) : "";
+  document.querySelectorAll("#quickHubs .chip-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.hub === currentStart);
+  });
+}
+
+function renderResults() {
+  updateModeUI();
+  const r = REGIONS[currentRegion];
+  const lo = Math.min(minTime, maxTime);
+  const hi = Math.max(minTime, maxTime);
+  const computed = computePaths(currentStart);
+  if (!computed) {
+    resultsEl.innerHTML = `<div class="empty-box">출발역을 목록에서 선택해 주세요.</div>`;
+    summaryText.textContent = "출발역 선택 대기";
+    return;
+  }
+
+  const groups = Object.create(null);
+  let totalCount = 0;
+
+  Object.values(computed.bestByStation).forEach(item => {
+    if (item.st === currentStart) return;
+    const rounded = Math.round(item.dist);
+    if (rounded >= lo && rounded <= hi) {
+      totalCount++;
+      const lids = stationLines[item.st];
+      const gLid = item.lid;
+      if (!groups[gLid]) groups[gLid] = [];
+      groups[gLid].push({
+        st: item.st,
+        min: rounded,
+        exact: item.dist,
+        xfer: item.xfer,
+        path: computed.buildPathText(item.key),
+        otherLines: lids.filter(x => x !== gLid).map(x => lineMap[x].name)
+      });
+    }
+  });
+
+  const rangeLabel = `${lo}~${hi}분`;
+  summaryText.innerHTML = `<span class="summary-left">${buildLineBadges(currentStart)}<span>${esc(currentStart)}역 기준 ${esc(rangeLabel)} · 총 ${totalCount}개역</span></span>`;
+
+  if (!totalCount) {
+    resultsEl.innerHTML = `<div class="empty-box">${currentStart}역에서 ${rangeLabel} 거리에 해당하는 역이 없어요.<br>시간이나 범위를 조금 넓혀 보세요!</div>`;
+    return;
+  }
+
+  const orderedLines = LINES.filter(ln => groups[ln.id] && groups[ln.id].length);
+  resultsEl.innerHTML = orderedLines.map(ln => {
+    const items = groups[ln.id].sort((a, b) => a.exact - b.exact || a.st.localeCompare(b.st, "ko"));
+    const darkText = r.lightHeaders.includes(ln.id);
+    const hdrColor = darkText ? "#111214" : "#FFFFFF";
+    const rows = items.map(it => {
+      const xferLabel = it.xfer === 0 ? "직통" : `환승 ${it.xfer}회`;
+      const xferInfo = it.otherLines.length ? ` · 환승가능: ${it.otherLines.join(", ")}` : "";
+      return `<div class="st-row" data-st="${esc(it.st)}">
+        <div class="st-main">
+          <div class="st-left">
+            <span class="st-dot" style="background:${ln.color}"></span>
+            <span class="st-name">${esc(it.st)}</span>
+            <span class="st-xfer">${xferLabel}</span>
+          </div>
+          <span class="st-time">약 ${it.min}분</span>
+        </div>
+        <div class="st-detail">
+          <div>${esc(it.path)}${esc(xferInfo)}</div>
+          <button type="button" class="set-start-btn" data-newstart="${esc(it.st)}">이 역을 출발역으로 설정</button>
+        </div>
+      </div>`;
+    }).join("");
+    return `<section class="line-group">
+      <div class="line-header" style="background:${ln.color};color:${hdrColor}">
+        <span>${esc(ln.name)}</span>
+        <span class="line-count">${items.length}개역</span>
+      </div>
+      <div class="station-list">${rows}</div>
+    </section>`;
+  }).join("");
+
+  resultsEl.querySelectorAll(".st-row").forEach(row => {
+    row.addEventListener("click", e => {
+      if (e.target.closest(".set-start-btn")) return;
+      const wasOpen = row.classList.contains("open");
+      resultsEl.querySelectorAll(".st-row.open").forEach(other => {
+        other.classList.remove("open");
+      });
+      if (!wasOpen) row.classList.add("open");
+    });
+  });
+  resultsEl.querySelectorAll(".set-start-btn").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      setStartStation(btn.dataset.newstart);
+    });
+  });
+}
+
+function getRecentStations(rk) {
+  try {
+    const raw = localStorage.getItem("sub_recent_" + rk);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter(s => stationLines[s]).slice(0, 5) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function addRecentStation(rk, name) {
+  if (!name || !stationLines[name]) return;
+  const list = getRecentStations(rk).filter(s => s !== name);
+  list.unshift(name);
+  localStorage.setItem("sub_recent_" + rk, JSON.stringify(list.slice(0, 5)));
+}
+
+function setStartStation(name) {
+  if (!stationLines[name]) return;
+  currentStart = name;
+  stationInput.value = name;
+  sugBox.classList.remove("open");
+  localStorage.setItem("sub_last_station_" + currentRegion, name);
+  if (currentRegion === "capital") localStorage.setItem("sub_last_station", name);
+  addRecentStation(currentRegion, name);
+  renderResults();
+}
+
+function renderRecentSuggestions() {
+  const recent = getRecentStations(currentRegion);
+  if (!recent.length) {
+    sugBox.classList.remove("open");
+    return;
+  }
+  const rows = recent.map(s => {
+    const badges = stationLines[s].map(lid => {
+      const ln = lineMap[lid];
+      const fg = REGIONS[currentRegion].lightHeaders.includes(lid) ? "#111214" : "#FFFFFF";
+      return `<span class="dot-badge" style="background:${ln.color};color:${fg}">${shortLineLabel(ln.name)}</span>`;
+    }).join("");
+    return `<button type="button" class="sug-item" data-pick="${esc(s)}"><span>${esc(s)}</span><span class="sug-lines">${badges}</span></button>`;
+  }).join("");
+  sugBox.innerHTML = `<div class="sug-hdr"><span>최근 검색 (최대 5개)</span><button type="button" class="sug-clear-all" id="clearRecentBtn">전체 삭제</button></div>${rows}`;
+  sugBox.classList.add("open");
+  const clr = document.getElementById("clearRecentBtn");
+  if (clr) {
+    clr.addEventListener("click", e => {
+      e.stopPropagation();
+      localStorage.removeItem("sub_recent_" + currentRegion);
+      sugBox.classList.remove("open");
+    });
+  }
+  sugBox.querySelectorAll(".sug-item").forEach(btn => {
+    btn.addEventListener("click", () => setStartStation(btn.dataset.pick));
+  });
+}
+
+function renderSuggestions(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    renderRecentSuggestions();
+    return;
+  }
+  const matches = allStations.filter(s => s.toLowerCase().includes(q)).slice(0, 12);
+  if (!matches.length) {
+    sugBox.innerHTML = `<div style="padding:12px;font-size:13px;color:var(--quiet);text-align:center">현재 권역(${REGIONS[currentRegion].name})에 일치하는 역이 없어요</div>`;
+    sugBox.classList.add("open");
+    return;
+  }
+  sugBox.innerHTML = matches.map(s => {
+    const badges = stationLines[s].map(lid => {
+      const ln = lineMap[lid];
+      const fg = REGIONS[currentRegion].lightHeaders.includes(lid) ? "#111214" : "#FFFFFF";
+      return `<span class="dot-badge" style="background:${ln.color};color:${fg}">${shortLineLabel(ln.name)}</span>`;
+    }).join("");
+    return `<button type="button" class="sug-item" data-pick="${esc(s)}"><span>${esc(s)}</span><span class="sug-lines">${badges}</span></button>`;
+  }).join("");
+  sugBox.classList.add("open");
+  sugBox.querySelectorAll(".sug-item").forEach(btn => {
+    btn.addEventListener("click", () => setStartStation(btn.dataset.pick));
+  });
+}
+
+document.querySelectorAll("#regionTabs .region-btn").forEach(btn => {
+  btn.addEventListener("click", () => switchRegion(btn.dataset.region));
+});
+
+stationInput.addEventListener("input", () => {
+  startBadgesEl.innerHTML = (stationInput.value.trim() === currentStart) ? buildLineBadges(currentStart) : "";
+  renderSuggestions(stationInput.value);
+});
+stationInput.addEventListener("focus", () => {
+  if (!stationInput.value.trim() || stationInput.value.trim() === currentStart) {
+    renderRecentSuggestions();
+  } else {
+    renderSuggestions(stationInput.value);
+  }
+});
+clearBtn.addEventListener("click", () => {
+  stationInput.value = "";
+  startBadgesEl.innerHTML = "";
+  stationInput.focus();
+  renderRecentSuggestions();
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".search-wrap")) sugBox.classList.remove("open");
+});
+
+function applyRange(lo, hi) {
+  minTime = Math.max(0, Math.min(180, lo));
+  maxTime = Math.max(5, Math.min(180, hi));
+  if (minTime > maxTime) maxTime = minTime;
+  minTimeEl.value = String(minTime);
+  maxTimeEl.value = String(maxTime);
+  localStorage.setItem("sub_last_min_t", String(minTime));
+  localStorage.setItem("sub_last_max_t", String(maxTime));
+  renderResults();
+}
+function onRangeInput() {
+  const lo = parseInt(minTimeEl.value, 10);
+  const hi = parseInt(maxTimeEl.value, 10);
+  if (Number.isFinite(lo) && Number.isFinite(hi) && lo >= 0 && hi >= 1 && lo <= 180 && hi <= 180) {
+    minTime = lo;
+    maxTime = hi;
+    localStorage.setItem("sub_last_min_t", String(minTime));
+    localStorage.setItem("sub_last_max_t", String(maxTime));
+    renderResults();
+  }
+}
+document.getElementById("minDec").addEventListener("click", () => applyRange(minTime - 5, maxTime));
+document.getElementById("minInc").addEventListener("click", () => applyRange(minTime + 5, Math.max(maxTime, minTime + 5)));
+document.getElementById("maxDec").addEventListener("click", () => applyRange(Math.min(minTime, Math.max(0, maxTime - 5)), maxTime - 5));
+document.getElementById("maxInc").addEventListener("click", () => applyRange(minTime, maxTime + 5));
+minTimeEl.addEventListener("input", onRangeInput);
+maxTimeEl.addEventListener("input", onRangeInput);
+
+fetch("./data/stations.json", { cache: "no-cache" })
+  .then(res => {
+    if (!res.ok) throw new Error("데이터를 불러오지 못했어요.");
+    return res.json();
+  })
+  .then(data => {
+    REGIONS = data;
+    if (!REGIONS[currentRegion]) currentRegion = "capital";
+    switchRegion(currentRegion);
+  })
+  .catch(() => {
+    resultsEl.innerHTML = `<div class="empty-box">노선 데이터를 불러오지 못했어요.<br>잠시 후 다시 시도해 주세요.</div>`;
+  });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
